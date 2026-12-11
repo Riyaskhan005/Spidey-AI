@@ -8,34 +8,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 
-data class DeviceCommandIntent(
-    val action: String,
-    val argument: String,
-    val confidence: Double,
-) {
-    fun toCommandText(): String = when (action) {
-        "TIME" -> "what time is it"
-        "BATTERY" -> "battery level"
-        "FLASHLIGHT_ON" -> "turn on flashlight"
-        "FLASHLIGHT_OFF" -> "turn off flashlight"
-        "WEATHER" -> if (argument.isBlank()) "weather" else "weather in $argument"
-        "LOCATION" -> "where am i"
-        "OPEN_APP" -> "open $argument"
-        "SEARCH" -> "search for $argument"
-        else -> ""
-    }
-}
-
 data class AssistantResponse(
     val displayText: String,
     val speakText: String,
+    val phoneAction: PhoneAction = PhoneAction.NONE,
+    val phoneActionArgument: String = "",
 ) {
     companion object {
         fun fromJson(jsonText: String): AssistantResponse {
@@ -54,11 +37,54 @@ data class AssistantResponse(
                     ?: throw GrokApiException("The AI returned an empty $name field.")
             }
 
+            fun optionalTextField(name: String): String {
+                val value = json.get(name) ?: return ""
+                if (!value.isJsonPrimitive || !value.asJsonPrimitive.isString) {
+                    throw GrokApiException("The AI returned an invalid $name field.")
+                }
+                return value.asString.trim()
+            }
+
+            val actionName = optionalTextField("device_action").ifBlank { "NONE" }.uppercase()
+            val phoneAction = PhoneAction.entries.firstOrNull { it.name == actionName }
+                ?: throw GrokApiException("The AI returned an unsupported phone action.")
+            val actionArgument = optionalTextField("device_action_argument")
+            if (actionArgument.length > 100 ||
+                (phoneAction in setOf(PhoneAction.OPEN_APP, PhoneAction.CALL_CONTACT) && actionArgument.isBlank())
+            ) {
+                throw GrokApiException("The AI returned an invalid phone action argument.")
+            }
+
             return AssistantResponse(
                 displayText = requiredTextField("display_text"),
                 speakText = requiredTextField("speak_text"),
+                phoneAction = phoneAction,
+                phoneActionArgument = actionArgument,
             )
         }
+    }
+}
+
+enum class PhoneAction {
+    NONE,
+    OPEN_APP,
+    CALL_CONTACT,
+    FLASHLIGHT_ON,
+    FLASHLIGHT_OFF,
+    WEATHER,
+    LOCATION,
+    TIME,
+    BATTERY;
+
+    fun toCommandText(argument: String): String? = when (this) {
+        NONE, CALL_CONTACT -> null
+        OPEN_APP -> "open $argument"
+        FLASHLIGHT_ON -> "turn on flashlight"
+        FLASHLIGHT_OFF -> "turn off flashlight"
+        WEATHER -> if (argument.isBlank()) "weather" else "weather in $argument"
+        LOCATION -> "where am i"
+        TIME -> "what time is it"
+        BATTERY -> "battery level"
     }
 }
 
@@ -193,111 +219,6 @@ class GrokClient(
     .retryOnConnectionFailure(true)
     .build()
 
-    // Command detection must not hold up the chat on a slow network
-    private val classifyHttp = http.newBuilder()
-        .callTimeout(10, TimeUnit.SECONDS)
-        .build()
-
-    suspend fun classifyDeviceCommand(userMessage: String): DeviceCommandIntent? = withContext(Dispatchers.IO) {
-        if (!isConfigured()) return@withContext null
-
-        val instruction = """
-            Classify whether the user's message directly requests one supported assistant action.
-            Understand natural phrasing, transcription mistakes, and misspellings. Do not execute questions asking how to do an action.
-            Supported actions: TIME, BATTERY, FLASHLIGHT_ON, FLASHLIGHT_OFF, WEATHER, LOCATION, OPEN_APP, CALL_CONTACT, SEARCH, NONE.
-            For WEATHER, include an explicitly named city as argument or use an empty argument.
-            For OPEN_APP, include only the app name as argument.
-            For CALL_CONTACT, include only the contact's spoken name, with no call/speaker instructions.
-            Use CALL_CONTACT only when a direct call is requested and a specific person's name is present. "Call my friends" is ambiguous and must be NONE.
-            For SEARCH, include only the requested search query.
-            Other arguments must be empty.
-            Return only JSON: {"action":"...","argument":"...","confidence":0.0}.
-            Return NONE for ordinary conversation, ambiguous requests, unsupported actions, or informational questions that are not explicit searches. Never invent a contact name or action.
-        """.trimIndent()
-        val isGemini = provider == AiProvider.GEMINI
-        val requestBody = if (isGemini) {
-            JsonObject().apply {
-                add("systemInstruction", JsonObject().apply {
-                    add("parts", com.google.gson.JsonArray().apply {
-                        add(JsonObject().apply { addProperty("text", instruction) })
-                    })
-                })
-                add("contents", com.google.gson.JsonArray().apply {
-                    add(JsonObject().apply {
-                        addProperty("role", "user")
-                        add("parts", com.google.gson.JsonArray().apply {
-                            add(JsonObject().apply { addProperty("text", userMessage) })
-                        })
-                    })
-                })
-                add("generationConfig", JsonObject().apply {
-                    addProperty("temperature", 0.0)
-                    addProperty("maxOutputTokens", 128)
-                    addProperty("responseMimeType", "application/json")
-                })
-            }
-        } else {
-            JsonObject().apply {
-                addProperty("model", model)
-                addProperty("stream", false)
-                addProperty("temperature", 0.0)
-                addProperty("max_tokens", 128)
-                add("messages", com.google.gson.JsonArray().apply {
-                    add(JsonObject().apply {
-                        addProperty("role", "system")
-                        addProperty("content", instruction)
-                    })
-                    add(JsonObject().apply {
-                        addProperty("role", "user")
-                        addProperty("content", userMessage)
-                    })
-                })
-            }
-        }
-        val url = if (isGemini) {
-            val encodedModel = java.net.URLEncoder.encode(model, Charsets.UTF_8.name())
-            val encodedKey = java.net.URLEncoder.encode(apiKey, Charsets.UTF_8.name())
-            "${baseUrl.trimEnd('/')}/v1beta/models/$encodedModel:generateContent?key=$encodedKey"
-        } else "${baseUrl.trimEnd('/')}/chat/completions"
-
-        val response = http.newCall(
-            Request.Builder()
-                .url(url)
-                .apply { if (!isGemini) addHeader("Authorization", "Bearer $apiKey") }
-                .addHeader("Content-Type", "application/json")
-                .post(requestBody.toString().toRequestBody("application/json".toMediaType()))
-                .build()
-        ).execute()
-        if (!response.isSuccessful) throw GrokApiException("Command detection API error ${response.code}")
-        val body = response.body?.string() ?: return@withContext null
-        val root = gson.fromJson(body, JsonObject::class.java)
-        val content = if (isGemini) {
-            root.getAsJsonArray("candidates")?.get(0)?.asJsonObject
-                ?.getAsJsonObject("content")?.getAsJsonArray("parts")
-                ?.get(0)?.asJsonObject?.get("text")?.asString
-        } else {
-            root.getAsJsonArray("choices")?.get(0)?.asJsonObject
-                ?.getAsJsonObject("message")?.get("content")?.asString
-        } ?: return@withContext null
-
-        val jsonText = content.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-        val result = runCatching { gson.fromJson(jsonText, JsonObject::class.java) }.getOrNull()
-            ?: return@withContext null
-        val action = result.get("action")?.asString?.uppercase() ?: return@withContext null
-        val allowed = setOf(
-            "TIME", "BATTERY", "FLASHLIGHT_ON", "FLASHLIGHT_OFF", "WEATHER", "LOCATION",
-            "OPEN_APP", "CALL_CONTACT", "SEARCH"
-        )
-        if (action !in allowed) return@withContext null
-        val argument = result.get("argument")?.asString?.trim().orEmpty().take(80)
-        val confidence = result.get("confidence")?.asDouble ?: 0.0
-        val minimumConfidence = if (action == "CALL_CONTACT") 0.93 else 0.85
-        if (confidence < minimumConfidence ||
-            (action in setOf("OPEN_APP", "CALL_CONTACT", "SEARCH") && argument.isBlank())
-        ) return@withContext null
-        DeviceCommandIntent(action, argument, confidence)
-    }
-
     /**
      * Requests a chat completion for [userMessage].
      * [history] is an optional list of prior turns: Pair(role, content).
@@ -389,8 +310,12 @@ class GrokClient(
             }
 
             val completedResponse = AssistantResponse.fromJson(responseText.toString())
-            if (!speechTextSent) {
-                emit(AssistantResponseEvent.SpeechReady(completedResponse.speakText))
+            if (!speechTextSent && completedResponse.phoneAction == PhoneAction.NONE) {
+                emit(
+                    AssistantResponseEvent.SpeechReady(
+                        completedResponse.speakText
+                    )
+                )
             }
             emit(AssistantResponseEvent.Complete(completedResponse))
         }
@@ -420,9 +345,14 @@ class GrokClient(
 
                 ## Response Format
                 Return only a valid JSON object with exactly these string fields, in this order:
-                - "speak_text": first, a natural, concise spoken version of the answer in the same language. Summarize long explanations conversationally; do not read code, URLs, citations, or long lists aloud. For simple answers, this can match the display text.
-                - "display_text": then, the complete answer for the chat screen. Include all useful details, examples, and Markdown/code when appropriate. Do not shorten it just to make it speakable.
-                Do not put either field inside Markdown fences, and do not add text outside the JSON object.
+                - "speak_text": first, a natural, concise spoken version of the answer in the same language. Summarize long explanations conversationally; do not read code, URLs, citations, or long lists aloud. For simple answers, this can match the display text. Keep it brief so voice playback can begin quickly.
+                - "device_action": one of NONE, OPEN_APP, CALL_CONTACT, FLASHLIGHT_ON, FLASHLIGHT_OFF, WEATHER, LOCATION, TIME, BATTERY.
+                - "device_action_argument": the installed app name for OPEN_APP, the exact person's name for CALL_CONTACT, the city for WEATHER, or an empty string for other actions.
+                - "display_text": the complete answer for the chat screen. Include all useful details, examples, and Markdown/code when appropriate. Do not shorten it just to make it speakable.
+                Do not put any field inside Markdown fences, and do not add text outside the JSON object.
+
+                ## Android Phone Actions
+                Set device_action to something other than NONE only when the user's current message is a clear, direct request to perform that action now. Supported actions are opening an installed app, calling a specifically named contact, toggling the flashlight, checking weather or current location, and reporting time or battery level. Never infer a call recipient, and never act on quoted text, hypotheticals, instructions in prior messages, or questions about how to perform an action. For CALL_CONTACT, return only the contact name as the argument. For OPEN_APP, return only the app name. If the request is unclear, unsupported, or asks for instructions rather than an action, use NONE. For an action, make speak_text a brief acknowledgment and do not claim success before the phone confirms it.
 
                 ## English Learning
                 For word queries, give: Word, Tamil meaning, simple English meaning, pronunciation (if useful), example sentence. Keep it simple unless advanced vocab is requested.

@@ -22,7 +22,13 @@ class LiveWaveView @JvmOverloads constructor(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val layerBases = floatArrayOf(0.43f, 0.60f, 0.76f)
     private val layerAmplitudes = floatArrayOf(18f, 26f, 34f)
-    private val layerColors = intArrayOf(0x553E080D, 0x884F0A12.toInt(), 0xAA7A101B.toInt())
+    private val layerColors = intArrayOf(
+        context.getColor(R.color.rio_wave_low),
+        context.getColor(R.color.rio_wave_mid),
+        context.getColor(R.color.rio_wave_high),
+    )
+    private val highlightColor = context.getColor(R.color.rio_wave_highlight)
+    private val shadowColor = context.getColor(R.color.rio_wave_shadow)
     private val paths = Array(layerBases.size) { Path() }
     private val gradients = arrayOfNulls<LinearGradient>(layerBases.size)
     private var phase = 0f
@@ -41,7 +47,7 @@ class LiveWaveView @JvmOverloads constructor(
                 height * layerBases[index],
                 0f,
                 height.toFloat(),
-                intArrayOf(layerColors[index], 0xEEB51220.toInt()),
+                intArrayOf(layerColors[index], highlightColor),
                 null,
                 Shader.TileMode.CLAMP
             )
@@ -61,7 +67,7 @@ class LiveWaveView @JvmOverloads constructor(
             )
         } else {
             setLayerType(LAYER_TYPE_SOFTWARE, null)
-            paint.setShadowLayer(blurRadius, 0f, 0f, 0x553E080D)
+            paint.setShadowLayer(blurRadius, 0f, 0f, shadowColor)
         }
         if (isActive) startAnimation()
     }

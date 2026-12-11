@@ -1,6 +1,7 @@
 package com.riyas.rio
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -23,6 +24,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
+
+    private data class PendingAssistantAction(
+        val action: AssistantResponse,
+        val prompt: String,
+        val responseIndex: Int,
+    )
 
     private val settingsLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -76,7 +83,10 @@ class MainActivity : AppCompatActivity() {
     // Pending call-command prompt, held while we ask for Contacts/Call permission
     private var pendingCallPrompt: String? = null
     private var pendingCallTarget: String? = null
+    private var pendingCallResponseIndex: Int? = null
     private var pendingLocationPrompt: String? = null
+    private var pendingAssistantAction: PendingAssistantAction? = null
+    private var pendingWeatherResponseIndex: Int? = null
 
     private val micPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -92,11 +102,19 @@ class MainActivity : AppCompatActivity() {
             val granted = results.values.all { it }
             val prompt = pendingCallPrompt
             val target = pendingCallTarget
+            val responseIndex = pendingCallResponseIndex
             pendingCallPrompt = null
             pendingCallTarget = null
+            pendingCallResponseIndex = null
             if (granted && prompt != null && target != null) {
-                handleCallCommand(prompt, target)
+                handleCallCommand(prompt, target, responseIndex)
             } else if (!granted) {
+                responseIndex?.let {
+                    respondLocally(
+                        "I need Contacts and Call permissions before I can place that call.",
+                        messageIndex = it,
+                    )
+                }
                 Toast.makeText(
                     this,
                     "Contacts and Call permissions are needed to place calls.",
@@ -117,9 +135,23 @@ class MainActivity : AppCompatActivity() {
 
             val prompt = pendingLocationPrompt
             pendingLocationPrompt = null
+            val pendingAction = pendingAssistantAction
+            pendingAssistantAction = null
 
-            if (granted && prompt != null) {
+            if (granted && pendingAction != null) {
+                executeAssistantAction(
+                    pendingAction.action,
+                    pendingAction.prompt,
+                    pendingAction.responseIndex,
+                    locationPermissionGranted = true,
+                )
+            } else if (granted && prompt != null) {
                 processUserInput(prompt)
+            } else if (pendingAction != null) {
+                respondLocally(
+                    "I need location permission before I can check your location.",
+                    messageIndex = pendingAction.responseIndex,
+                )
             } else {
                 Toast.makeText(
                     this,
@@ -378,17 +410,12 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Every user prompt (typed or spoken) comes through here first.
-     * If it matches a local "call <name>" command, we handle it directly
-     * against Contacts and never touch Grok. Otherwise it falls through
-     * to normal AI inference.
+     * Supported device actions are handled locally; other prompts go straight
+     * to streamed AI inference.
      */
     private fun processUserInput(prompt: String) {
         if (CommandHandler.isCurrentLocationRequest(prompt)) {
             processCurrentLocationRequest(prompt)
-            return
-        }
-        if (grokClient.isConfigured()) {
-            classifyUnmatchedPrompt(prompt)
             return
         }
         processLocalCommandOrChat(prompt)
@@ -412,8 +439,9 @@ class MainActivity : AppCompatActivity() {
         handleLocalCommand(prompt, command)
     }
 
-    private fun processLocalCommandOrChat(prompt: String, classifyUnknown: Boolean = true) {
-        val callTarget = ContactCallHandler.extractCallTarget(prompt)
+    private fun processLocalCommandOrChat(prompt: String) {
+        val commandPrompt = CommandHandler.normalizeCommandText(prompt)
+        val callTarget = ContactCallHandler.extractCallTarget(commandPrompt)
         if (callTarget != null) {
             if (hasCallPermissions()) {
                 handleCallCommand(prompt, callTarget)
@@ -429,38 +457,7 @@ class MainActivity : AppCompatActivity() {
             }
             return
         }
-        val hasLocationPermission =
-            ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.ACCESS_FINE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED
-
-        if (prompt.trim().equals("where am i", ignoreCase = true) ||
-            prompt.trim().equals("what's my location", ignoreCase = true) ||
-            prompt.trim().equals("what is my location", ignoreCase = true) ||
-            prompt.trim().equals("current location", ignoreCase = true) ||
-            prompt.trim().equals("my location", ignoreCase = true)
-        ) {
-            if (!hasLocationPermission) {
-                pendingLocationPrompt = prompt
-                locationCommandPermissionLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION
-                    )
-                )
-                return
-            }
-        }
-
-        val command = CommandHandler.handle(
-            this,
-            prompt
-        ) { locationResult ->
+        val command = CommandHandler.handle(this, commandPrompt) { locationResult ->
             runOnUiThread {
                 respondLocally(locationResult)
             }
@@ -470,69 +467,9 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        if (classifyUnknown) {
-            classifyUnmatchedPrompt(prompt)
-        } else {
-            chatAdapter.addMessage(ChatMessage(prompt, isUser = true))
-            chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
-            runGrokInference(prompt)
-        }
-    }
-
-    private fun classifyUnmatchedPrompt(prompt: String) {
-        if (!grokClient.isConfigured()) {
-            chatAdapter.addMessage(ChatMessage(prompt, isUser = true))
-            chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
-            runGrokInference(prompt)
-            return
-        }
-
-        statusText.text = "Understanding…"
-        lifecycleScope.launch {
-            val intent = runCatching {
-                grokClient.classifyDeviceCommand(prompt)
-            }.getOrNull()
-
-            if (intent?.action == "CALL_CONTACT") {
-                if (hasCallPermissions()) {
-                    handleCallCommand(prompt, intent.argument)
-                } else {
-                    pendingCallPrompt = prompt
-                    pendingCallTarget = intent.argument
-                    callPermissionLauncher.launch(
-                        arrayOf(
-                            Manifest.permission.READ_CONTACTS,
-                            Manifest.permission.CALL_PHONE
-                        )
-                    )
-                }
-                return@launch
-            }
-
-            if (intent?.action == "LOCATION" && !hasLocationPermission()) {
-                pendingLocationPrompt = prompt
-                locationCommandPermissionLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION
-                    )
-                )
-                return@launch
-            }
-
-            if (intent != null) {
-                val command = CommandHandler.handle(this@MainActivity, intent.toCommandText()) { result ->
-                    runOnUiThread { respondLocally(result) }
-                }
-                if (command != null) {
-                    handleLocalCommand(prompt, command)
-                    statusText.text = "${aiSettings.provider.label} ready."
-                    return@launch
-                }
-            }
-
-            processLocalCommandOrChat(prompt, classifyUnknown = false)
-        }
+        chatAdapter.addMessage(ChatMessage(prompt, isUser = true))
+        chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
+        runGrokInference(prompt)
     }
 
     private fun hasLocationPermission(): Boolean =
@@ -545,42 +482,115 @@ class MainActivity : AppCompatActivity() {
             Manifest.permission.ACCESS_COARSE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
 
-    private fun handleLocalCommand(prompt: String, command: CommandResult) {
-        chatAdapter.addMessage(ChatMessage(prompt, isUser = true))
-        chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
+    private fun executeAssistantAction(
+        response: AssistantResponse,
+        prompt: String,
+        responseIndex: Int,
+        locationPermissionGranted: Boolean = false,
+    ) {
+        if (response.phoneAction == PhoneAction.CALL_CONTACT) {
+            val target = response.phoneActionArgument
+            if (hasCallPermissions()) {
+                handleCallCommand(prompt, target, responseIndex)
+            } else {
+                pendingCallPrompt = prompt
+                pendingCallTarget = target
+                pendingCallResponseIndex = responseIndex
+                callPermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.READ_CONTACTS,
+                        Manifest.permission.CALL_PHONE
+                    )
+                )
+            }
+            return
+        }
+
+        if (response.phoneAction == PhoneAction.LOCATION &&
+            !locationPermissionGranted &&
+            !hasLocationPermission()
+        ) {
+            pendingLocationPrompt = prompt
+            pendingAssistantAction = PendingAssistantAction(response, prompt, responseIndex)
+            locationCommandPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+            return
+        }
+
+        val commandText = response.phoneAction.toCommandText(response.phoneActionArgument)
+        if (commandText == null) {
+            respondLocally(
+                "I couldn't carry out that phone action.",
+                messageIndex = responseIndex,
+            )
+            return
+        }
+
+        val command = CommandHandler.handle(this, commandText) { locationResult ->
+            runOnUiThread {
+                respondLocally(locationResult, messageIndex = responseIndex)
+            }
+        }
+        if (command == null) {
+            respondLocally(
+                "I couldn't carry out that phone action.",
+                messageIndex = responseIndex,
+            )
+            return
+        }
+        handleLocalCommand(prompt, command, responseIndex)
+    }
+
+    private fun handleLocalCommand(
+        prompt: String,
+        command: CommandResult,
+        responseIndex: Int? = null,
+    ) {
+        if (responseIndex == null) {
+            chatAdapter.addMessage(ChatMessage(prompt, isUser = true))
+            chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
+        }
 
         when (command) {
 
             // Battery
             is CommandResult.Battery -> {
-                respondLocally(command.phrase)
+                respondLocally(command.phrase, messageIndex = responseIndex)
             }
 
             // Time
             is CommandResult.Time -> {
-                respondLocally(command.phrase)
+                respondLocally(command.phrase, messageIndex = responseIndex)
             }
 
             // Flashlight
             is CommandResult.Flashlight -> {
-                respondLocally(command.phrase)
+                respondLocally(command.phrase, messageIndex = responseIndex)
             }
 
             // Open app
             is CommandResult.OpenApp -> {
-                respondLocally(command.ackPhrase)
+                respondLocally(command.ackPhrase, messageIndex = responseIndex)
             }
             
              // Weather
             is CommandResult.Weather -> {
-                respondLocally(command.ackPhrase, speak = !isVoiceConversationActive)
+                respondLocally(
+                    command.ackPhrase,
+                    speak = !isVoiceConversationActive,
+                    messageIndex = responseIndex,
+                )
 
                 if (command.location != null) {
                     // A city was named in the prompt (e.g. "weather in Chennai") —
                     // geocode it directly, no GPS permission required.
                     lifecycleScope.launch {
                         val result = WeatherHelper.fetchWeatherPhrase(this@MainActivity, command.location)
-                        respondLocally(result)
+                        respondLocally(result, messageIndex = responseIndex)
                     }
                     return
                 }
@@ -596,6 +606,7 @@ class MainActivity : AppCompatActivity() {
                     ) == PackageManager.PERMISSION_GRANTED
 
                 if (!hasLocationPermission) {
+                    pendingWeatherResponseIndex = responseIndex
                     locationPermissionLauncher.launch(
                         Manifest.permission.ACCESS_COARSE_LOCATION
                     )
@@ -604,26 +615,42 @@ class MainActivity : AppCompatActivity() {
 
                 lifecycleScope.launch {
                     val result = WeatherHelper.fetchWeatherPhrase(this@MainActivity)
-                    respondLocally(result)
+                    respondLocally(result, messageIndex = responseIndex)
                 }
             }
 
             // Web search
             is CommandResult.WebSearch -> {
-                respondLocally(command.ackPhrase, speak = !isVoiceConversationActive)
+                respondLocally(
+                    command.ackPhrase,
+                    speak = !isVoiceConversationActive,
+                    messageIndex = responseIndex,
+                )
                 searchWeb(command.query)
             }
 
             // Location
             is CommandResult.Location -> {
-                respondLocally(command.ackPhrase, speak = !isVoiceConversationActive)
+                respondLocally(
+                    command.ackPhrase,
+                    speak = !isVoiceConversationActive,
+                    messageIndex = responseIndex,
+                )
             }
         }
     }
 
     /** Adds a R.I.O chat bubble for a local (non-Grok) response and speaks it in voice mode. */
-    private fun respondLocally(text: String, speak: Boolean = true) {
-        chatAdapter.addMessage(ChatMessage(text, isUser = false))
+    private fun respondLocally(
+        text: String,
+        speak: Boolean = true,
+        messageIndex: Int? = null,
+    ) {
+        if (messageIndex == null) {
+            chatAdapter.addMessage(ChatMessage(text, isUser = false))
+        } else {
+            chatAdapter.updateMessage(messageIndex, text, isStreaming = false)
+        }
         chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
         if (isVoiceMode && speak) {
             resumeListeningAfterSpeech = isVoiceConversationActive
@@ -633,7 +660,15 @@ class MainActivity : AppCompatActivity() {
 
     private val locationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val responseIndex = pendingWeatherResponseIndex
+            pendingWeatherResponseIndex = null
             if (!granted) {
+                if (responseIndex != null) {
+                    respondLocally(
+                        "I need location permission to check the weather.",
+                        messageIndex = responseIndex,
+                    )
+                }
                 Toast.makeText(
                     this,
                     "Location permission is needed for weather.",
@@ -645,7 +680,7 @@ class MainActivity : AppCompatActivity() {
 
             lifecycleScope.launch {
                 val result = WeatherHelper.fetchWeatherPhrase(this@MainActivity)
-                respondLocally(result)
+                respondLocally(result, messageIndex = responseIndex)
             }
         }
 
@@ -660,22 +695,45 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Looks up the contact and places the call — no API call involved. */
-    private fun handleCallCommand(prompt: String, target: String) {
-
-        chatAdapter.addMessage(ChatMessage(prompt, isUser = true))
+    private fun handleCallCommand(
+        prompt: String,
+        target: String,
+        responseIndex: Int? = null,
+    ) {
+        if (responseIndex == null) {
+            chatAdapter.addMessage(ChatMessage(prompt, isUser = true))
+        }
 
         val match = ContactCallHandler.findContact(this, target)
         if (match == null) {
-            chatAdapter.addMessage(
-                ChatMessage("I couldn't find a contact named \"$target\".", isUser = false)
+            respondLocally(
+                "I couldn't find a contact named \"$target\".",
+                speak = responseIndex != null,
+                messageIndex = responseIndex,
             )
-            chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
             return
         }
 
-        chatAdapter.addMessage(ChatMessage("Calling ${match.name}…", isUser = false))
-        chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
-        ContactCallHandler.placeCall(this, match.number)
+        respondLocally(
+            "Calling ${match.name}…",
+            speak = responseIndex != null,
+            messageIndex = responseIndex,
+        )
+        try {
+            ContactCallHandler.placeCall(this, match.number)
+        } catch (error: SecurityException) {
+            respondLocally(
+                "Android blocked the call. Check the phone permissions and try again.",
+                speak = responseIndex != null,
+                messageIndex = responseIndex,
+            )
+        } catch (error: ActivityNotFoundException) {
+            respondLocally(
+                "No phone app is available to place this call.",
+                speak = responseIndex != null,
+                messageIndex = responseIndex,
+            )
+        }
     }
 
     // ── Grok inference ───────────────────────────────────────────────────────
@@ -793,12 +851,16 @@ class MainActivity : AppCompatActivity() {
 
             response?.let { completedResponse ->
                 grokHistory.add(Pair("assistant", completedResponse.displayText))
-                chatAdapter.updateMessage(
-                    aiIndex,
-                    resultPrefix + completedResponse.displayText,
-                    isStreaming = false
-                )
-                chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
+                if (completedResponse.phoneAction == PhoneAction.NONE) {
+                    chatAdapter.updateMessage(
+                        aiIndex,
+                        resultPrefix + completedResponse.displayText,
+                        isStreaming = false
+                    )
+                    chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
+                } else {
+                    executeAssistantAction(completedResponse, prompt, aiIndex)
+                }
                 statusText.text = "Ready."
             }
 

@@ -4,6 +4,11 @@
     <color name="rio_purple">#7900C8</color>
     <color name="rio_purple_dark">#44006F</color>
     <color name="rio_purple_glow">#B43AFF</color>
+    <color name="rio_wave_low">#557900C8</color>
+    <color name="rio_wave_mid">#8844006F</color>
+    <color name="rio_wave_high">#AA7900C8</color>
+    <color name="rio_wave_highlight">#EEB43AFF</color>
+    <color name="rio_wave_shadow">#5544006F</color>
     <color name="rio_violet">#2B0B4B</color>
     <color name="rio_violet_dark">#180828</color>
     <color name="rio_black">#07030D</color>

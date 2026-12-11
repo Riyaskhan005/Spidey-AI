@@ -30,6 +30,15 @@ sealed class CommandResult {
 
 object CommandHandler {
 
+    private val WAKE_PREFIX = Regex("""(?i)^(?:hey|hi)\s+(?:r\.?i\.?o|rio)\s*[, ]*""")
+    private val POLITE_PREFIX = Regex("""(?i)^(?:(?:please|can you|could you|would you|will you)\s+)+""")
+
+    fun normalizeCommandText(prompt: String): String =
+        POLITE_PREFIX.replace(WAKE_PREFIX.replace(prompt.trim(), ""), "")
+            .trim()
+            .trimEnd('.', '!', '?', ',')
+            .trim()
+
     // ── Trigger patterns ─────────────────────────────────────────────────────
     // NOTE: these are all anchored with ^...$, so ANY extra words before/after
     // (e.g. a wake word like "Hey R.I.O, set an alarm for 6") will make them
@@ -53,8 +62,8 @@ object CommandHandler {
     )
 
     private val OPEN_APP_PATTERNS = listOf(
-        Regex("""(?i)^open (.+)$"""),
-        Regex("""(?i)^launch (.+)$"""),
+        Regex("""(?i)^open (?:up )?(?:the )?(.+)$"""),
+        Regex("""(?i)^launch (?:the )?(.+)$"""),
         Regex("""(?i)^start (.+?) app$"""),
     )
 
@@ -73,7 +82,7 @@ object CommandHandler {
     )
 
     fun isCurrentLocationRequest(prompt: String): Boolean =
-        LOCATION_PATTERNS.any { it.containsMatchIn(prompt.trim()) }
+        LOCATION_PATTERNS.any { it.containsMatchIn(normalizeCommandText(prompt)) }
 
     private val TIME_PATTERNS = listOf(
     Regex("""(?i)^what(?:'s| is) the time\??$"""),
@@ -85,16 +94,22 @@ object CommandHandler {
 
     private val FLASHLIGHT_ON_PATTERNS = listOf(
         Regex("""(?i)^turn (?:on )?(?:the )?flashlight$"""),
+        Regex("""(?i)^turn (?:the )?flashlight on$"""),
         Regex("""(?i)^switch (?:on )?(?:the )?flashlight$"""),
+        Regex("""(?i)^switch (?:the )?flashlight on$"""),
         Regex("""(?i)^flashlight on$"""),
-        Regex("""(?i)^torch on$""")
+        Regex("""(?i)^torch on$"""),
+        Regex("""(?i)^turn (?:the )?torch on$""")
     )
 
     private val FLASHLIGHT_OFF_PATTERNS = listOf(
         Regex("""(?i)^turn off (?:the )?flashlight$"""),
+        Regex("""(?i)^turn (?:the )?flashlight off$"""),
         Regex("""(?i)^switch off (?:the )?flashlight$"""),
+        Regex("""(?i)^switch (?:the )?flashlight off$"""),
         Regex("""(?i)^flashlight off$"""),
-        Regex("""(?i)^torch off$""")
+        Regex("""(?i)^torch off$"""),
+        Regex("""(?i)^turn (?:the )?torch off$""")
     )
 
     // ── Response phrase pools ────────────────────────────────────────────────
@@ -113,7 +128,7 @@ object CommandHandler {
         prompt: String,
         onLocationResult: ((String) -> Unit)? = null
     ): CommandResult? {
-        val text = prompt.trim()
+        val text = normalizeCommandText(prompt)
         Log.d(TAG, "handle() called with text=\"$text\"")
 
         if (BATTERY_PATTERNS.any { it.containsMatchIn(text) }) {

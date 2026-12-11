@@ -33,9 +33,15 @@ class CommandRoutingTest {
     }
 
     @Test
-    fun deviceIntentMapsSupportedActionsToExistingCommandPhrases() {
-        assertEquals("where am i", DeviceCommandIntent("LOCATION", "", 0.99).toCommandText())
-        assertEquals("open Camera", DeviceCommandIntent("OPEN_APP", "Camera", 0.99).toCommandText())
-        assertEquals("search for local weather", DeviceCommandIntent("SEARCH", "local weather", 0.99).toCommandText())
+    fun normalizesWakeWordPolitePhrasingAndVoicePunctuation() {
+        assertEquals(
+            "open YouTube",
+            CommandHandler.normalizeCommandText("Hey R.I.O, could you please open YouTube?")
+        )
+        assertEquals(
+            "turn the flashlight on",
+            CommandHandler.normalizeCommandText("Hi Rio, please turn the flashlight on!")
+        )
+        assertTrue(CommandHandler.isCurrentLocationRequest("Hey R.I.O, where am I?"))
     }
 }
