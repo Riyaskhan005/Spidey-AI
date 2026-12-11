@@ -45,7 +45,7 @@ class VoiceManager(
         val spokenText = if (summarizeLong) {
             SpeechFormatter.formatForSpeech(text)
         } else {
-            SpeechFormatter.cleanMarkdown(text)
+            text.trim()
         }
         if (spokenText.isBlank()) return
 

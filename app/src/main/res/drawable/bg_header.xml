@@ -3,8 +3,8 @@
     <gradient
         android:type="linear"
         android:angle="0"
-        android:startColor="@color/rio_red_dark"
-        android:centerColor="@color/rio_red"
-        android:endColor="@color/rio_blue_dark" />
+        android:startColor="@color/rio_purple_dark"
+        android:centerColor="@color/rio_purple"
+        android:endColor="@color/rio_violet_dark" />
     <corners android:bottomLeftRadius="18dp" android:bottomRightRadius="18dp" />
 </shape>

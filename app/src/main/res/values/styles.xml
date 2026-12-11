@@ -1,8 +1,8 @@
 <resources>
     <style name="Theme.Rio" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/rio_red</item>
+        <item name="colorPrimary">@color/rio_purple</item>
         <item name="colorPrimaryDark">@color/rio_black</item>
-        <item name="colorAccent">@color/rio_blue</item>
+        <item name="colorAccent">@color/rio_purple_glow</item>
         <item name="android:windowBackground">@color/rio_black</item>
         <item name="android:statusBarColor">@color/rio_black</item>
         <item name="android:navigationBarColor">@color/rio_black</item>

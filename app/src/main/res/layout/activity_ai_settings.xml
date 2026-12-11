@@ -70,7 +70,7 @@
                     android:id="@+id/providerGemini"
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
-                    android:buttonTint="@color/rio_red"
+                    android:buttonTint="@color/rio_purple"
                     android:text="Gemini"
                     android:textColor="@color/text_primary"
                     android:textSize="16sp" />
@@ -79,7 +79,7 @@
                     android:id="@+id/providerGrok"
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
-                    android:buttonTint="@color/rio_red"
+                    android:buttonTint="@color/rio_purple"
                     android:text="Grok"
                     android:textColor="@color/text_primary"
                     android:textSize="16sp" />
@@ -88,7 +88,7 @@
                     android:id="@+id/providerGroq"
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
-                    android:buttonTint="@color/rio_red"
+                    android:buttonTint="@color/rio_purple"
                     android:text="Groq"
                     android:textColor="@color/text_primary"
                     android:textSize="16sp" />
@@ -97,7 +97,7 @@
                     android:id="@+id/providerOpenAi"
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
-                    android:buttonTint="@color/rio_red"
+                    android:buttonTint="@color/rio_purple"
                     android:text="OpenAI"
                     android:textColor="@color/text_primary"
                     android:textSize="16sp" />
@@ -109,7 +109,7 @@
                 android:layout_marginTop="16dp"
                 android:hint="Model name"
                 app:boxBackgroundMode="outline"
-                app:boxStrokeColor="@color/rio_red"
+                app:boxStrokeColor="@color/rio_purple"
                 app:hintTextColor="@color/text_secondary">
 
                 <com.google.android.material.textfield.TextInputEditText
@@ -128,7 +128,7 @@
                 android:layout_marginTop="16dp"
                 android:hint="API key"
                 app:boxBackgroundMode="outline"
-                app:boxStrokeColor="@color/rio_red"
+                app:boxStrokeColor="@color/rio_purple"
                 app:hintTextColor="@color/text_secondary"
                 app:endIconMode="password_toggle">
 
@@ -172,7 +172,7 @@
                 android:layout_marginTop="24dp"
                 android:hint="Tavily web search API key"
                 app:boxBackgroundMode="outline"
-                app:boxStrokeColor="@color/rio_red"
+                app:boxStrokeColor="@color/rio_purple"
                 app:hintTextColor="@color/text_secondary"
                 app:endIconMode="password_toggle">
 
@@ -199,7 +199,7 @@
         android:textAllCaps="false"
         android:textColor="@color/rio_white"
         android:textSize="16sp"
-        app:backgroundTint="@color/rio_red"
+        app:backgroundTint="@color/rio_purple"
         app:cornerRadius="16dp" />
 
 </LinearLayout>

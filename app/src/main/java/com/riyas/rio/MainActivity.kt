@@ -757,46 +757,50 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             grokHistory.add(Pair("user", prompt))
 
-            val sb = StringBuilder()
-            var hadError = false
-
+            var response: AssistantResponse? = null
+            var voiceStarted = false
             try {
                 grokClient.streamChat(modelPrompt, history = grokHistory.dropLast(1))
-                    .collect { token ->
-                        sb.append(token)
-                        chatAdapter.updateMessage(aiIndex, resultPrefix + sb.toString(), isStreaming = true)
-                        chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
+                    .collect { event ->
+                        when (event) {
+                            is AssistantResponseEvent.SpeechReady -> if (isVoiceMode && !voiceStarted) {
+                                resumeListeningAfterSpeech = isVoiceConversationActive
+                                voiceManager.speak(
+                                    resultPrefix + event.text,
+                                    summarizeLong = false,
+                                )
+                                voiceStarted = true
+                            }
+                            is AssistantResponseEvent.DisplayProgress -> {
+                                chatAdapter.updateMessage(
+                                    aiIndex,
+                                    resultPrefix + event.text,
+                                    isStreaming = true,
+                                )
+                                chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
+                            }
+                            is AssistantResponseEvent.Complete -> response = event.response
+                        }
                     }
             } catch (e: Exception) {
-                hadError = true
+                if (voiceStarted) voiceManager.stopSpeaking()
                 val msg = e.message ?: "Unknown error"
                 statusText.text = "❌ Error"
                 chatAdapter.updateMessage(aiIndex, "Something went wrong:\n$msg", isStreaming = false)
                 grokHistory.removeLastOrNull()
+                resumeVoiceListening()
             }
 
-            if (!hadError) {
-                if (sb.isNotEmpty()) {
-                    grokHistory.add(Pair("assistant", sb.toString()))
-                    chatAdapter.updateMessage(aiIndex, resultPrefix + sb.toString(), isStreaming = false)
-                    statusText.text = "Ready."
-                    if (isVoiceMode) {
-                        resumeListeningAfterSpeech = isVoiceConversationActive
-                        voiceManager.speak(resultPrefix + sb.toString())
-                    }
-                } else {
-                    grokHistory.removeLastOrNull()
-                    statusText.text = "⚠️ No response"
-                    chatAdapter.updateMessage(
-                        aiIndex,
-                        "No response received. Check that the selected model supports chat and try again.",
-                        isStreaming = false
-                    )
-                    resumeVoiceListening()
-                }
+            response?.let { completedResponse ->
+                grokHistory.add(Pair("assistant", completedResponse.displayText))
+                chatAdapter.updateMessage(
+                    aiIndex,
+                    resultPrefix + completedResponse.displayText,
+                    isStreaming = false
+                )
+                chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
+                statusText.text = "Ready."
             }
-
-            if (hadError) resumeVoiceListening()
 
             sendButton.isEnabled = !inputBox.text.isNullOrBlank()
             micButton.isEnabled = isAiProviderReady() &&

@@ -1,19 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- R.I.O palette -->
-    <color name="rio_red">#E31E24</color>
-    <color name="rio_red_dark">#A3131A</color>
-    <color name="rio_blue">#1B3F8B</color>
-    <color name="rio_blue_dark">#102A63</color>
-    <color name="rio_black">#0C0C0F</color>
-    <color name="rio_black_soft">#16161B</color>
-    <color name="rio_web_grey">#2A2A33</color>
-    <color name="rio_white">#F5F5F7</color>
+    <color name="rio_purple">#7900C8</color>
+    <color name="rio_purple_dark">#44006F</color>
+    <color name="rio_purple_glow">#B43AFF</color>
+    <color name="rio_violet">#2B0B4B</color>
+    <color name="rio_violet_dark">#180828</color>
+    <color name="rio_black">#07030D</color>
+    <color name="rio_black_soft">#120A1B</color>
+    <color name="rio_web_grey">#271D32</color>
+    <color name="rio_white">#F8F3FF</color>
     <color name="rio_gold">#FFC93C</color>
 
-    <color name="bubble_ai_bg">#1E2130</color>
-    <color name="bubble_user_bg">#1B3F8B</color>
-    <color name="text_primary">#F5F5F7</color>
-    <color name="text_secondary">#9A9AAE</color>
+    <color name="bubble_ai_bg">#1A1028</color>
+    <color name="bubble_user_bg">#35125C</color>
+    <color name="text_primary">#F8F3FF</color>
+    <color name="text_secondary">#AFA3BD</color>
     <color name="status_online">#3CE07A</color>
 </resources>
