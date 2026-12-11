@@ -1,4 +1,4 @@
-package com.riyas.SpideyAssistant
+package com.riyas.thingsrio
 
 import android.Manifest
 import android.content.Context

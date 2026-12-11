@@ -1,7 +1,6 @@
-package com.riyas.SpideyAssistant
+package com.riyas.thingsrio
 
 import android.Manifest
-import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -31,10 +30,9 @@ class MainActivity : AppCompatActivity() {
         if (result.resultCode == RESULT_OK) {
             aiSettings = aiSettingsStore.load()
             grokClient = createClient(aiSettings)
-            offlineModelClient.close()
-            voiceManager.configureKokoro(
-                aiSettingsStore.loadKokoroModel(),
-                aiSettingsStore.loadKokoroVoice(),
+            voiceManager.configureGeminiTts(
+                apiKey = aiSettingsStore.load(AiProvider.GEMINI).apiKey,
+                voice = aiSettingsStore.loadGeminiTtsVoice(),
             )
             grokHistory.clear()
             updateProviderStatus()
@@ -74,7 +72,6 @@ class MainActivity : AppCompatActivity() {
     private var voiceResumeJob: Job? = null
 
     private lateinit var voiceManager: VoiceManager
-    private lateinit var offlineModelClient: OfflineModelClient
 
     // Pending call-command prompt, held while we ask for Contacts/Call permission
     private var pendingCallPrompt: String? = null
@@ -141,7 +138,6 @@ class MainActivity : AppCompatActivity() {
         aiSettingsStore = AiSettingsStore(this)
         aiSettings = aiSettingsStore.load()
         grokClient = createClient(aiSettings)
-        offlineModelClient = OfflineModelClient(this)
         setupChatList()
         setupModeToggle()
         setupTextInput()
@@ -212,11 +208,10 @@ class MainActivity : AppCompatActivity() {
                 }
             },
         )
-        voiceManager.configureKokoro(
-            aiSettingsStore.loadKokoroModel(),
-            aiSettingsStore.loadKokoroVoice(),
+        voiceManager.configureGeminiTts(
+            apiKey = aiSettingsStore.load(AiProvider.GEMINI).apiKey,
+            voice = aiSettingsStore.loadGeminiTtsVoice(),
         )
-        voiceManager.init()
 
         updateProviderStatus()
         sendButton.isEnabled = false
@@ -286,9 +281,7 @@ class MainActivity : AppCompatActivity() {
     )
 
     private fun updateProviderStatus() {
-        statusText.text = if (aiSettings.provider == AiProvider.OFFLINE) {
-            if (aiSettings.modelUri.isNotBlank()) "Offline model ready." else "Select an offline model in settings"
-        } else if (grokClient.isConfigured()) {
+        statusText.text = if (grokClient.isConfigured()) {
             "${aiSettings.provider.label} ready."
         } else {
             "Add ${aiSettings.provider.label} API key in settings"
@@ -487,12 +480,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun classifyUnmatchedPrompt(prompt: String) {
-        if (aiSettings.provider == AiProvider.OFFLINE) {
-            chatAdapter.addMessage(ChatMessage(prompt, isUser = true))
-            chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
-            runGrokInference(prompt)
-            return
-        }
         if (!grokClient.isConfigured()) {
             chatAdapter.addMessage(ChatMessage(prompt, isUser = true))
             chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
@@ -634,7 +621,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Adds a Spidey chat bubble for a local (non-Grok) response and speaks it in voice mode. */
+    /** Adds a R.I.O chat bubble for a local (non-Grok) response and speaks it in voice mode. */
     private fun respondLocally(text: String, speak: Boolean = true) {
         chatAdapter.addMessage(ChatMessage(text, isUser = false))
         chatRecyclerView.scrollToPosition(chatAdapter.itemCount - 1)
@@ -747,7 +734,7 @@ class MainActivity : AppCompatActivity() {
         resultPrefix: String = "",
         modelPrompt: String = prompt,
     ) {
-        if (aiSettings.provider != AiProvider.OFFLINE && !grokClient.isConfigured()) {
+        if (!grokClient.isConfigured()) {
             chatAdapter.addMessage(
                 ChatMessage(
                     "Add an API key for ${aiSettings.provider.label} in settings to use AI chat. Local commands like time and battery still work.",
@@ -774,17 +761,7 @@ class MainActivity : AppCompatActivity() {
             var hadError = false
 
             try {
-                val response = if (aiSettings.provider == AiProvider.OFFLINE) {
-                    offlineModelClient.streamChat(
-                        modelUri = aiSettings.modelUri.takeIf(String::isNotBlank)?.let(android.net.Uri::parse),
-                        userMessage = modelPrompt,
-                        history = grokHistory.dropLast(1),
-                        settings = aiSettings,
-                    )
-                } else {
-                    grokClient.streamChat(modelPrompt, history = grokHistory.dropLast(1))
-                }
-                response
+                grokClient.streamChat(modelPrompt, history = grokHistory.dropLast(1))
                     .collect { token ->
                         sb.append(token)
                         chatAdapter.updateMessage(aiIndex, resultPrefix + sb.toString(), isStreaming = true)
@@ -812,7 +789,7 @@ class MainActivity : AppCompatActivity() {
                     statusText.text = "⚠️ No response"
                     chatAdapter.updateMessage(
                         aiIndex,
-                        "No response received. Check that the selected model supports chat and is available on this device.",
+                        "No response received. Check that the selected model supports chat and try again.",
                         isStreaming = false
                     )
                     resumeVoiceListening()
@@ -827,28 +804,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun isAiProviderReady(): Boolean =
-        if (aiSettings.provider == AiProvider.OFFLINE) {
-            aiSettings.modelUri.isNotBlank()
-        } else {
-            grokClient.isConfigured()
-        }
-
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-            offlineModelClient.releaseForMemoryPressure()
-        }
-    }
-
-    override fun onStop() {
-        offlineModelClient.releaseForMemoryPressure()
-        super.onStop()
-    }
+    private fun isAiProviderReady(): Boolean = grokClient.isConfigured()
 
     override fun onDestroy() {
         voiceManager.destroy()
-        offlineModelClient.close()
         super.onDestroy()
     }
 }

@@ -1,4 +1,4 @@
-package com.riyas.SpideyAssistant
+package com.riyas.thingsrio
 
 /**
  * A single turn in the conversation, shown as a bubble in the chat list.

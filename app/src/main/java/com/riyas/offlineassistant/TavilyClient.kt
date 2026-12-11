@@ -1,4 +1,4 @@
-package com.riyas.SpideyAssistant
+package com.riyas.thingsrio
 
 import com.google.gson.Gson
 import com.google.gson.JsonObject

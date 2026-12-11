@@ -1,4 +1,4 @@
-package com.riyas.SpideyAssistant
+package com.riyas.thingsrio
 
 import android.animation.ValueAnimator
 import android.content.Context

@@ -5,9 +5,9 @@
             <gradient
                 android:type="linear"
                 android:angle="90"
-                android:startColor="@color/spidey_black"
+                android:startColor="@color/rio_black"
                 android:centerColor="#12121A"
-                android:endColor="@color/spidey_black" />
+                android:endColor="@color/rio_black" />
         </shape>
     </item>
 </layer-list>

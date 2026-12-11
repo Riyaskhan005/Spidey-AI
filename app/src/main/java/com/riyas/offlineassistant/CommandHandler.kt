@@ -1,4 +1,4 @@
-package com.riyas.SpideyAssistant
+package com.riyas.thingsrio
 
 import android.Manifest
 import android.content.Context
@@ -32,7 +32,7 @@ object CommandHandler {
 
     // ── Trigger patterns ─────────────────────────────────────────────────────
     // NOTE: these are all anchored with ^...$, so ANY extra words before/after
-    // (e.g. a wake word like "Hey Spidey, set an alarm for 6") will make them
+    // (e.g. a wake word like "Hey R.I.O, set an alarm for 6") will make them
     // fail to match. Strip wake words / trim the prompt BEFORE calling handle().
 
     private val BATTERY_PATTERNS = listOf(

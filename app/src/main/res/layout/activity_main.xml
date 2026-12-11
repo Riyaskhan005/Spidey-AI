@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_live_screen">
 
-    <com.riyas.SpideyAssistant.LiveWaveView
+    <com.riyas.thingsrio.LiveWaveView
         android:id="@+id/liveWaveView"
         android:layout_width="match_parent"
         android:layout_height="240dp"
@@ -41,7 +41,7 @@
             <ImageView
                 android:layout_width="30dp"
                 android:layout_height="30dp"
-                android:src="@drawable/ic_spidey_mark"
+                android:src="@drawable/ic_rio_mark"
                 android:contentDescription="@null" />
 
             <LinearLayout
@@ -55,7 +55,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="LIVE"
-                    android:textColor="@color/spidey_white"
+                    android:textColor="@color/rio_white"
                     android:textSize="20sp"
                     android:textStyle="bold"
                     android:letterSpacing="0.08" />
@@ -85,7 +85,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/voiceModeButton"
-                        style="@style/ToggleButtonSpidey"
+                        style="@style/ToggleButtonRio"
                         android:layout_width="38dp"
                         android:layout_height="match_parent"
                         android:minWidth="0dp"
@@ -98,7 +98,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/textModeButton"
-                        style="@style/ToggleButtonSpidey"
+                        style="@style/ToggleButtonRio"
                         android:layout_width="38dp"
                         android:layout_height="match_parent"
                         android:minWidth="0dp"
@@ -145,7 +145,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 android:gravity="center"
-                android:text="Tap or talk to interrupt Spidey"
+                android:text="Tap or talk to interrupt R.I.O"
                 android:textColor="@color/text_secondary"
                 android:textSize="16sp" />
         </FrameLayout>
@@ -183,7 +183,7 @@
                 android:layout_weight="1"
                 android:background="@android:color/transparent"
                 android:gravity="center_vertical"
-                android:hint="Message Spidey..."
+                android:hint="Message R.I.O..."
                 android:textColorHint="@color/text_secondary"
                 android:textColor="@color/text_primary"
                 android:inputType="textMultiLine"
@@ -202,7 +202,7 @@
                 android:background="@drawable/bg_send_button"
                 android:src="@drawable/ic_send"
                 android:padding="11dp"
-                app:tint="@color/spidey_white"
+                app:tint="@color/rio_white"
                 android:enabled="false"
                 android:contentDescription="Send" />
 

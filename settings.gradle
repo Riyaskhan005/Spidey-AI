@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SpideyAssistant"
+rootProject.name = "ThingsRIO"
 include ':app'

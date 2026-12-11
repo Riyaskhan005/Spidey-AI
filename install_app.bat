@@ -8,7 +8,9 @@ pushd "%~dp0"
 .\gradlew.bat clean assembleDebug
 if errorlevel 1 exit /b 1
 
+rem Remove installs under the previous application ID.
 adb uninstall com.riyas.SpideyAssistant
+adb uninstall com.riyas.thingsrio
 
 adb install app\build\outputs\apk\debug\app-debug.apk
 popd
