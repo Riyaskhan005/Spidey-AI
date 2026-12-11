@@ -1,4 +1,4 @@
-package com.riyas.thingsrio
+package com.riyas.rio
 
 import com.google.gson.JsonParser
 import org.junit.Assert.assertArrayEquals

@@ -1,5 +1,5 @@
-Things R.I.O
-=============
+R.I.O
+====
 
 R.I.O uses a configured online chat provider (Gemini, Grok, Groq, or OpenAI).
 Voice replies are generated with Google's Gemini text-to-speech API. In AI

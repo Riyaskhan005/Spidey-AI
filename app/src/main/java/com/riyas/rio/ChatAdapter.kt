@@ -1,4 +1,4 @@
-package com.riyas.thingsrio
+package com.riyas.rio
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -132,7 +132,7 @@ class ChatAdapter(
     private fun copyToClipboard(context: Context, text: String, toastMessage: String) {
         if (text.isBlank()) return
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val clip = ClipData.newPlainText("Things R.I.O", text)
+        val clip = ClipData.newPlainText("R.I.O", text)
         clipboard.setPrimaryClip(clip)
         Toast.makeText(context, toastMessage, Toast.LENGTH_SHORT).show()
     }

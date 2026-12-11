@@ -1,4 +1,4 @@
-package com.riyas.thingsrio
+package com.riyas.rio
 
 import com.google.gson.Gson
 import com.google.gson.JsonObject
@@ -250,7 +250,7 @@ class GrokClient(
             addProperty(
                 "content",
                 """
-               # THINGS R.I.O — Personal AI Assistant
+               # R.I.O — Personal AI Assistant
                 Created by **Riyas** (owner/developer). Helps with everyday questions, learning, coding, English, translation, research, and personal tasks.
 
                 ## Personality & Style

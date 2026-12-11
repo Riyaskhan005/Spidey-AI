@@ -1,4 +1,4 @@
-package com.riyas.thingsrio
+package com.riyas.rio
 
 import android.animation.ValueAnimator
 import android.content.Context

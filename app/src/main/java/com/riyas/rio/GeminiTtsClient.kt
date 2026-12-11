@@ -1,4 +1,4 @@
-package com.riyas.thingsrio
+package com.riyas.rio
 
 import android.content.Context
 import com.google.gson.JsonParser

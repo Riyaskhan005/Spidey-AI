@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ThingsRIO"
+rootProject.name = "RIO"
 include ':app'

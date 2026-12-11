@@ -1,4 +1,4 @@
-package com.riyas.thingsrio
+package com.riyas.rio
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

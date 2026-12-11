@@ -1,4 +1,4 @@
-package com.riyas.thingsrio
+package com.riyas.rio
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
@@ -32,7 +32,7 @@ data class AiSettings(
 
 class AiSettingsStore(context: Context) {
     private val preferences = context.getSharedPreferences("ai_provider_settings", Context.MODE_PRIVATE)
-    private val keyAlias = "things.rio.ai.provider.key"
+    private val keyAlias = "rio.ai.provider.key"
 
     fun loadTavilyApiKey(): String =
         preferences.getString("tavily_api_key", null)?.let(::decrypt).orEmpty()

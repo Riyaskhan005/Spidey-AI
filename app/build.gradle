@@ -11,11 +11,11 @@ if (localPropsFile.exists()) {
 }
 
 android {
-    namespace 'com.riyas.thingsrio'
+    namespace 'com.riyas.rio'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.riyas.thingsrio"
+        applicationId "com.riyas.rio"
         minSdk 26
         targetSdk 34
         versionCode 1

@@ -1,4 +1,4 @@
-package com.riyas.thingsrio
+package com.riyas.rio
 
 /**
  * A single turn in the conversation, shown as a bubble in the chat list.

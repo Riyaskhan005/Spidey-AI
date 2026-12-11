@@ -1,4 +1,4 @@
-package com.riyas.thingsrio
+package com.riyas.rio
 
 import com.google.gson.Gson
 import com.google.gson.JsonObject
